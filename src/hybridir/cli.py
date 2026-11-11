@@ -1,5 +1,4 @@
-"""HybridIR command line: dataset download, pipeline run + eval, and a metrics demo."""
-
+"""HybridIR command line: dataset download, pipeline run, ablation bench, metrics demo."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -46,33 +45,54 @@ def download(dataset: str, out: str = "data/datasets") -> None:
     console.print(f"[green]ready[/green] -> {path}")
 
 
+def _ensure_dataset(dataset: str, data_dir: str) -> Path:
+    ds_dir = Path(data_dir) / dataset
+    if not ds_dir.exists():
+        from .datasets import download_beir
+
+        console.print(f"Dataset not found locally; downloading BEIR/{dataset} ...")
+        download_beir(dataset, data_dir)
+    return ds_dir
+
+
 @app.command()
 def run(config: str, data_dir: str = "data/datasets") -> None:
-    """Run a hybrid pipeline from a YAML config and report IR metrics."""
+    """Run a single hybrid pipeline from a YAML config and report IR metrics."""
     from .config import load_config
-    from .datasets import download_beir
     from .pipeline import run_pipeline
 
     cfg = load_config(config)
-    ds_dir = Path(data_dir) / cfg.dataset
-    if not ds_dir.exists():
-        console.print(f"Dataset not found locally; downloading BEIR/{cfg.dataset} ...")
-        download_beir(cfg.dataset, data_dir)
-
+    ds_dir = _ensure_dataset(cfg.dataset, data_dir)
     console.print(f"Running on [bold]{cfg.dataset}[/bold] (split={cfg.split}) ...")
     res = run_pipeline(cfg, ds_dir)
     _print_metrics(f"HybridIR -- {cfg.dataset} [{'+'.join(res.retrievers)}]", res.metrics)
-
-    notes = [
-        f"{res.n_queries} queries",
-        f"{res.n_docs} docs",
-        f"retrievers={'+'.join(res.retrievers)}",
-    ]
+    notes = [f"{res.n_queries} queries", f"{res.n_docs} docs"]
     if res.skipped:
         notes.append(f"skipped (not yet implemented): {','.join(res.skipped)}")
     if res.rerank_pending:
         notes.append("rerank: pending")
     console.print(f"[dim]{' · '.join(notes)}[/dim]")
+
+
+@app.command()
+def bench(config: str, data_dir: str = "data/datasets") -> None:
+    """Ablation: score each enabled retriever alone vs. their RRF fusion."""
+    from .config import load_config
+    from .pipeline import run_ablation
+
+    cfg = load_config(config)
+    ds_dir = _ensure_dataset(cfg.dataset, data_dir)
+    console.print(f"Ablation on [bold]{cfg.dataset}[/bold] (split={cfg.split}) ...")
+    results, n_docs, n_queries = run_ablation(cfg, ds_dir)
+
+    table = Table(title=f"HybridIR ablation -- {cfg.dataset}")
+    table.add_column("config")
+    for m in cfg.eval.metrics:
+        table.add_column(m, justify="right")
+    for name, metrics in results.items():
+        table.add_row(name, *[f"{metrics[m]:.4f}" for m in cfg.eval.metrics])
+    console.print(table)
+    console.print(f"[dim]{n_queries} queries · {n_docs} docs[/dim]")
 
 
 def _print_metrics(title: str, metrics: dict[str, float]) -> None:
