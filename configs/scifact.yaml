@@ -1,0 +1,29 @@
+# A reproducible hybrid-retrieval pipeline on BEIR/SciFact.
+dataset: scifact
+split: test
+
+retrievers:
+  bm25:
+    enabled: true
+  dense:
+    enabled: true
+    model: sentence-transformers/all-MiniLM-L6-v2
+  splade:
+    enabled: false          # learned-sparse; heavier, enable once weights are cached
+    model: naver/splade-cocondenser-ensembledistil
+
+fusion:
+  method: rrf               # reciprocal rank fusion
+  k: 60
+
+rerank:
+  enabled: true
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_k: 100                # rerank the top-100 fused candidates
+
+transforms:
+  hyde: false               # needs an LLM API key
+  rewrite: false
+
+eval:
+  metrics: [ndcg@10, recall@100, mrr@10, map]

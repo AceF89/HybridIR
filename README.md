@@ -1,0 +1,96 @@
+# HybridIR
+
+![CI](https://github.com/AceF89/HybridIR/actions/workflows/ci.yml/badge.svg)
+![python](https://img.shields.io/badge/python-3.10--3.13-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+
+A **hybrid retrieval + reranking engine** with a rigorous IR evaluation harness. It fuses
+lexical (**BM25**), dense (**bi-encoder**), and learned-sparse (**SPLADE**) retrieval with
+**reciprocal rank fusion**, reranks the candidates with a **cross-encoder**, and measures
+every configuration on **BEIR** with standard metrics (nDCG, Recall, MRR, MAP).
+
+The goal is a from-scratch, measurable understanding of modern RAG retrieval — not a vector
+store bolted onto an LLM. Every stage is swappable and independently benchmarked, so the
+quality/latency tradeoffs are visible instead of assumed.
+
+> **Scope & honesty.** Benchmarks run on standard BEIR datasets (SciFact, NFCorpus, FiQA) so
+> numbers are reproducible and comparable to published literature. Dense embeddings run locally
+> (sentence-transformers), so core retrieval works fully offline; the LLM-backed query
+> transforms (HyDE, rewriting) and the faithfulness judge call an LLM behind flags.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Q[Query] --> T{Query transforms\n(HyDE / rewrite, optional)}
+    T --> BM25[BM25\nlexical]
+    T --> DENSE[Dense bi-encoder\nsemantic]
+    T --> SPLADE[SPLADE\nlearned sparse]
+    BM25 --> F[Reciprocal Rank Fusion]
+    DENSE --> F
+    SPLADE --> F
+    F --> R[Cross-encoder reranker\ntop-k]
+    R --> A[Ranked passages]
+    A --> E[Eval harness\nnDCG / Recall / MRR / MAP]
+```
+
+**Why hybrid?** Lexical retrieval nails exact terms and rare tokens; dense retrieval captures
+paraphrase and semantics; SPLADE learns term expansion. They fail on different queries, so
+fusing them beats any single retriever. RRF fuses by *rank* (not score), so heterogeneous
+scorers combine without fragile score normalization. The cross-encoder then does the expensive,
+accurate query–document scoring on just the top candidates.
+
+## Results
+
+Measured on this machine (CPU), reproducible via `hybridir run configs/<dataset>.yaml`.
+
+| Dataset | Retriever | nDCG@10 | Recall@100 | MRR@10 |
+|---------|-----------|:-------:|:----------:|:------:|
+| SciFact | BM25 only | _pending_ | _pending_ | _pending_ |
+| SciFact | Dense only | _pending_ | _pending_ | _pending_ |
+| SciFact | Hybrid (RRF) | _pending_ | _pending_ | _pending_ |
+| SciFact | Hybrid + rerank | _pending_ | _pending_ | _pending_ |
+
+_Numbers are filled in by the benchmark run (roadmap step 8); the ablation is the point._
+
+## Quickstart
+
+```bash
+uv venv --python 3.12 && uv pip install -e ".[dev,models]"
+
+hybridir eval-demo                 # metrics harness on a synthetic example (no data/models)
+hybridir download scifact          # fetch a BEIR dataset
+hybridir run configs/scifact.yaml  # full hybrid pipeline (retrievers land in steps 4-6)
+```
+
+## Project layout
+
+```
+src/hybridir/
+  datasets/    BEIR loader + downloader (corpus/queries/qrels)
+  retrievers/  Retriever protocol + BM25 / dense / SPLADE backends
+  fusion/      reciprocal rank fusion
+  rerank/      cross-encoder reranking
+  transforms/  HyDE + LLM query rewriting (flagged)
+  eval/        nDCG / Recall / MRR / MAP metrics
+  config.py    typed pipeline config
+  cli.py       command line
+tests/         unit tests (metrics + fusion verified against hand computations)
+configs/       reproducible pipeline definitions
+```
+
+## Roadmap
+
+- [x] Packaging, CI, IR metrics, reciprocal rank fusion, BEIR loader
+- [ ] BM25 backend (bm25s) + end-to-end eval on SciFact
+- [ ] Dense bi-encoder backend + ANN index
+- [ ] SPLADE learned-sparse backend
+- [ ] Cross-encoder reranking
+- [ ] HyDE + query rewriting + faithfulness judge
+- [ ] Full ablation + measured results table
+- [ ] Dockerfile + architecture write-up
+
+## License
+
+MIT © AceF89. Built as a portfolio project to demonstrate production-grade retrieval and
+evaluation. Framework/model choices current as of November 2026.

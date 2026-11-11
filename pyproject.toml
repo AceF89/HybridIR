@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hybridir"
+version = "0.1.0"
+description = "Hybrid retrieval + reranking engine (BM25 + dense + SPLADE, RRF fusion, cross-encoder rerank) with a rigorous BEIR eval harness"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+license = { text = "MIT" }
+authors = [{ name = "AceF89" }]
+keywords = ["information-retrieval", "rag", "reranking", "bm25", "splade", "beir"]
+
+# Core stays lightweight: metrics, fusion, BM25, dataset IO, CLI, config.
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "bm25s>=0.2.0",
+  "requests>=2.31",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "typer>=0.12",
+  "rich>=13.7",
+  "pyyaml>=6.0",
+  "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# Neural pieces (dense bi-encoder, SPLADE, cross-encoder reranker) are opt-in so
+# CI and metric/fusion work don't pull ~1GB of torch.
+models = ["sentence-transformers>=3.0", "transformers>=4.44", "torch>=2.2"]
+llm = ["anthropic>=0.40"]           # HyDE, query rewriting, faithfulness judge
+dev = ["pytest>=8.2", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "types-requests"]
+
+[project.scripts]
+hybridir = "hybridir.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hybridir"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+markers = ["heavy: tests that download models/data (skipped in CI)"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
