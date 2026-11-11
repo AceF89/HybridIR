@@ -1,3 +1,4 @@
 from .base import Corpus, Queries, Retriever, Run
+from .bm25 import BM25Retriever
 
-__all__ = ["Corpus", "Queries", "Retriever", "Run"]
+__all__ = ["BM25Retriever", "Corpus", "Queries", "Retriever", "Run"]

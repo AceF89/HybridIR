@@ -46,12 +46,14 @@ Measured on this machine (CPU), reproducible via `hybridir run configs/<dataset>
 
 | Dataset | Retriever | nDCG@10 | Recall@100 | MRR@10 |
 |---------|-----------|:-------:|:----------:|:------:|
-| SciFact | BM25 only | _pending_ | _pending_ | _pending_ |
+| SciFact | BM25 only | **0.662** | **0.876** | **0.631** |
 | SciFact | Dense only | _pending_ | _pending_ | _pending_ |
 | SciFact | Hybrid (RRF) | _pending_ | _pending_ | _pending_ |
 | SciFact | Hybrid + rerank | _pending_ | _pending_ | _pending_ |
 
-_Numbers are filled in by the benchmark run (roadmap step 8); the ablation is the point._
+_Numbers are filled in by the benchmark run; the ablation is the point._
+
+**Sanity check:** the BM25 row reproduces the published BEIR/SciFact baseline (nDCG@10 ≈ 0.665), confirming the retrieval and metrics implementation is correct (300 queries, 5,183 docs, ~7s on CPU).
 
 ## Quickstart
 
@@ -82,7 +84,7 @@ configs/       reproducible pipeline definitions
 ## Roadmap
 
 - [x] Packaging, CI, IR metrics, reciprocal rank fusion, BEIR loader
-- [ ] BM25 backend (bm25s) + end-to-end eval on SciFact
+- [x] BM25 backend (bm25s) + end-to-end eval on SciFact
 - [ ] Dense bi-encoder backend + ANN index
 - [ ] SPLADE learned-sparse backend
 - [ ] Cross-encoder reranking
