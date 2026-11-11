@@ -65,13 +65,9 @@ def run(config: str, data_dir: str = "data/datasets") -> None:
     ds_dir = _ensure_dataset(cfg.dataset, data_dir)
     console.print(f"Running on [bold]{cfg.dataset}[/bold] (split={cfg.split}) ...")
     res = run_pipeline(cfg, ds_dir)
-    _print_metrics(f"HybridIR -- {cfg.dataset} [{'+'.join(res.retrievers)}]", res.metrics)
-    notes = [f"{res.n_queries} queries", f"{res.n_docs} docs"]
-    if res.skipped:
-        notes.append(f"skipped (not yet implemented): {','.join(res.skipped)}")
-    if res.rerank_pending:
-        notes.append("rerank: pending")
-    console.print(f"[dim]{' · '.join(notes)}[/dim]")
+    label = f"{'+'.join(res.retrievers)}{'+rerank' if res.reranked else ''}"
+    _print_metrics(f"HybridIR -- {cfg.dataset} [{label}]", res.metrics)
+    console.print(f"[dim]{res.n_queries} queries · {res.n_docs} docs[/dim]")
 
 
 @app.command()

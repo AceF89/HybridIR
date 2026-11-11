@@ -1,2 +1,4 @@
-"""Cross-encoder reranking (roadmap step 5). Reorders fused candidates by a
-query-document relevance model (e.g. cross-encoder/ms-marco-MiniLM-L-6-v2)."""
+"""Cross-encoder reranking: reorder fused candidates by a joint query-document model."""
+from .cross_encoder import CrossEncoderReranker
+
+__all__ = ["CrossEncoderReranker"]

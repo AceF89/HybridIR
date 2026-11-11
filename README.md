@@ -46,16 +46,18 @@ Measured on this machine (CPU), reproducible via `hybridir run configs/<dataset>
 
 | Dataset | Retriever | nDCG@10 | Recall@100 | MRR@10 |
 |---------|-----------|:-------:|:----------:|:------:|
-| SciFact | BM25 only | **0.662** | **0.876** | **0.631** |
+| SciFact | BM25 only | 0.662 | 0.876 | 0.631 |
 | SciFact | Dense only | 0.645 | 0.925 | 0.605 |
-| SciFact | Hybrid (RRF) | **0.690** | **0.955** | **0.650** |
-| SciFact | Hybrid + rerank | _pending_ | _pending_ | _pending_ |
+| SciFact | Hybrid (RRF) | **0.690** | **0.955** | 0.650 |
+| SciFact | Hybrid + rerank | 0.687 | **0.955** | **0.657** |
 
-_Numbers are filled in by the benchmark run; the ablation is the point._
+_Bold marks the best in each column; the ablation — not any single number — is the point._
 
 **Sanity check:** the BM25 row reproduces the published BEIR/SciFact baseline (nDCG@10 ≈ 0.665), confirming the retrieval and metrics implementation is correct (300 queries, 5,183 docs, ~7s on CPU).
 
 **Hybrid wins:** RRF fusion beats both retrievers on every metric -- BM25 leads on top-rank precision, dense leads on recall (0.925 vs 0.876), and fusing them recovers the best of both (nDCG@10 0.690, Recall@100 0.955). That complementarity is the entire case for hybrid retrieval.
+
+**Reranking is not a free win -- and the harness shows it.** A cross-encoder trained on MS MARCO (web search) reranking SciFact (scientific claims) *lifts the very top of the ranking* -- MRR@10 0.650 → 0.657 and MAP 0.645 → 0.650 -- while nudging nDCG@10 down slightly (0.690 → 0.687). Recall@100 is unchanged by construction: reranking only reorders the candidate set, it cannot add to it. The honest read is a mild top-rank gain with a domain mismatch capping the upside; the point of building the eval harness is to *measure* that tradeoff per metric instead of assuming reranking always helps. (On an in-domain benchmark like a web-search dataset, the cross-encoder gains are typically much larger.)
 
 ## Quickstart
 
