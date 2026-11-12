@@ -90,7 +90,8 @@ src/hybridir/
   fusion/      reciprocal rank fusion
   rerank/      cross-encoder reranking
   transforms/  HyDE + LLM query rewriting (flagged)
-  eval/        nDCG / Recall / MRR / MAP metrics
+  eval/        nDCG / Recall / MRR / MAP metrics + LLM-as-judge
+  llm.py       minimal LLMClient seam (Anthropic default + FakeLLM)
   config.py    typed pipeline config
   cli.py       command line
 tests/         unit tests (metrics + fusion verified against hand computations)
@@ -106,7 +107,18 @@ configs/       reproducible pipeline definitions
 - [x] Cross-encoder reranking
 - [x] HyDE + query rewriting + LLM-as-judge
 - [x] Full ablation + measured results table
-- [ ] Dockerfile + architecture write-up
+- [x] Dockerfile + architecture write-up
+
+## Docker
+
+```bash
+docker build -t hybridir .                          # light core image (BM25 + eval)
+docker run --rm hybridir eval-demo                  # metrics harness, no data/models
+
+docker build --build-arg EXTRAS=".[models]" -t hybridir-models .   # + dense/SPLADE/rerank
+```
+
+The core image stays small (no torch); build with `EXTRAS=".[models]"` for the neural stages.
 
 ## License
 
