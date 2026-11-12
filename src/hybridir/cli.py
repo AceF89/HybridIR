@@ -56,7 +56,13 @@ def _ensure_dataset(dataset: str, data_dir: str) -> Path:
 
 
 @app.command()
-def run(config: str, data_dir: str = "data/datasets") -> None:
+def run(
+    config: str,
+    data_dir: str = "data/datasets",
+    judge_k: int = typer.Option(
+        0, "--judge-k", help="Also report LLM-judged P@k over the top-k (needs an LLM API key)."
+    ),
+) -> None:
     """Run a single hybrid pipeline from a YAML config and report IR metrics."""
     from .config import load_config
     from .pipeline import run_pipeline
@@ -64,9 +70,12 @@ def run(config: str, data_dir: str = "data/datasets") -> None:
     cfg = load_config(config)
     ds_dir = _ensure_dataset(cfg.dataset, data_dir)
     console.print(f"Running on [bold]{cfg.dataset}[/bold] (split={cfg.split}) ...")
-    res = run_pipeline(cfg, ds_dir)
-    label = f"{'+'.join(res.retrievers)}{'+rerank' if res.reranked else ''}"
-    _print_metrics(f"HybridIR -- {cfg.dataset} [{label}]", res.metrics)
+    res = run_pipeline(cfg, ds_dir, judge_k=judge_k or None)
+    parts = list(res.retrievers)
+    if res.reranked:
+        parts.append("rerank")
+    prefix = "hyde/rewrite -> " if res.transformed else ""
+    _print_metrics(f"HybridIR -- {cfg.dataset} [{prefix}{'+'.join(parts)}]", res.metrics)
     console.print(f"[dim]{res.n_queries} queries · {res.n_docs} docs[/dim]")
 
 

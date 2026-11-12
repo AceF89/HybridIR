@@ -75,6 +75,12 @@ hybridir run configs/scifact.yaml  # full 3-way hybrid + cross-encoder rerank
 hybridir bench configs/scifact.yaml # per-retriever ablation table
 ```
 
+**Optional LLM features** (install `.[llm]` and set an LLM API key). Flip `transforms.hyde`
+or `transforms.rewrite` in the config to expand queries before retrieval, and pass
+`--judge-k 10` to `run` for an LLM-judged precision@k — a second opinion on relevance that
+catches good results the sparse qrels never labelled. All three are flag-gated, so the core
+pipeline stays fully offline.
+
 ## Project layout
 
 ```
@@ -98,7 +104,7 @@ configs/       reproducible pipeline definitions
 - [x] Dense bi-encoder backend (exact search; ANN is a swap-in for scale)
 - [x] SPLADE learned-sparse backend (strongest single retriever on SciFact)
 - [x] Cross-encoder reranking
-- [ ] HyDE + query rewriting + LLM-as-judge
+- [x] HyDE + query rewriting + LLM-as-judge
 - [x] Full ablation + measured results table
 - [ ] Dockerfile + architecture write-up
 

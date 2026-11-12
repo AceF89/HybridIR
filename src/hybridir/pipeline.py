@@ -36,17 +36,43 @@ def _rerank(cfg: PipelineConfig, corpus: Corpus, queries: Queries, run: Run) -> 
     return reranker.rerank(queries, corpus, run)
 
 
+def _apply_transforms(cfg: PipelineConfig, queries: Queries) -> Queries:
+    """Rewrite / HyDE-expand the queries if enabled. Builds an LLM client only then."""
+    if not (cfg.transforms.rewrite or cfg.transforms.hyde):
+        return queries
+    from .llm import AnthropicClient
+    from .transforms.query import hyde_expand, rewrite_queries
+
+    client = AnthropicClient()
+    if cfg.transforms.rewrite:
+        queries = rewrite_queries(client, queries)
+    if cfg.transforms.hyde:
+        queries = hyde_expand(client, queries)
+    return queries
+
+
 @dataclass
 class RunResult:
     metrics: dict[str, float]
     retrievers: list[str]
     reranked: bool
+    transformed: bool
     n_docs: int
     n_queries: int
+    final_run: Run
 
 
-def run_pipeline(cfg: PipelineConfig, data_dir: str | Path, candidate_k: int = 1000) -> RunResult:
+def run_pipeline(
+    cfg: PipelineConfig,
+    data_dir: str | Path,
+    candidate_k: int = 1000,
+    judge_k: int | None = None,
+) -> RunResult:
     corpus, queries, qrels = load_beir(data_dir, cfg.split)
+    orig_queries = dict(queries)  # keep the real queries for judging
+    search_queries = _apply_transforms(cfg, queries)
+    transformed = bool(cfg.transforms.rewrite or cfg.transforms.hyde)
+
     retrievers = build_retrievers(cfg)
     if not retrievers:
         raise ValueError("no retriever is enabled in the config")
@@ -54,20 +80,30 @@ def run_pipeline(cfg: PipelineConfig, data_dir: str | Path, candidate_k: int = 1
     runs = []
     for r in retrievers:
         r.index(corpus)
-        runs.append(r.search(queries, top_k=candidate_k))
+        runs.append(r.search(search_queries, top_k=candidate_k))
     fused = runs[0] if len(runs) == 1 else reciprocal_rank_fusion(runs, k=cfg.fusion.k)
 
     reranked = False
     if cfg.rerank.enabled:
-        fused = _rerank(cfg, corpus, queries, fused)
+        fused = _rerank(cfg, corpus, search_queries, fused)
         reranked = True
 
+    metrics = evaluate(qrels, fused, cfg.eval.metrics)
+    if judge_k:
+        from .eval.judge import judge_run
+        from .llm import AnthropicClient
+
+        judged = judge_run(AnthropicClient(), corpus, orig_queries, fused, k=judge_k)
+        metrics = {**metrics, f"llm_p@{judge_k}": judged.mean}
+
     return RunResult(
-        metrics=evaluate(qrels, fused, cfg.eval.metrics),
+        metrics=metrics,
         retrievers=[r.name for r in retrievers],
         reranked=reranked,
+        transformed=transformed,
         n_docs=len(corpus),
-        n_queries=len(queries),
+        n_queries=len(orig_queries),
+        final_run=fused,
     )
 
 
@@ -76,6 +112,7 @@ def run_ablation(
 ) -> tuple[dict[str, dict[str, float]], int, int]:
     """Score each enabled retriever alone, their RRF fusion, and fusion+rerank."""
     corpus, queries, qrels = load_beir(data_dir, cfg.split)
+    queries = _apply_transforms(cfg, queries)
     retrievers = build_retrievers(cfg)
     if not retrievers:
         raise ValueError("no retriever is enabled in the config")
