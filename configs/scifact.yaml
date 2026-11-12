@@ -9,7 +9,7 @@ retrievers:
     enabled: true
     model: sentence-transformers/all-MiniLM-L6-v2
   splade:
-    enabled: false          # learned-sparse; heavier, enable once weights are cached
+    enabled: true           # learned-sparse (BERT-MLM); first run caches ~500MB of weights
     model: naver/splade-cocondenser-ensembledistil
 
 fusion:

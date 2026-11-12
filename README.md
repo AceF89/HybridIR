@@ -44,20 +44,25 @@ accurate query–document scoring on just the top candidates.
 
 Measured on this machine (CPU), reproducible via `hybridir run configs/<dataset>.yaml`.
 
+Full 3-way ablation on SciFact (bm25 + dense + SPLADE, fused with RRF, then reranked):
+
 | Dataset | Retriever | nDCG@10 | Recall@100 | MRR@10 |
 |---------|-----------|:-------:|:----------:|:------:|
 | SciFact | BM25 only | 0.662 | 0.876 | 0.631 |
 | SciFact | Dense only | 0.645 | 0.925 | 0.605 |
-| SciFact | Hybrid (RRF) | **0.690** | **0.955** | 0.650 |
-| SciFact | Hybrid + rerank | 0.687 | **0.955** | **0.657** |
+| SciFact | SPLADE only | 0.702 | 0.932 | 0.670 |
+| SciFact | Hybrid (RRF, 3-way) | **0.704** | **0.962** | **0.671** |
+| SciFact | Hybrid + rerank | 0.686 | **0.962** | 0.657 |
 
 _Bold marks the best in each column; the ablation — not any single number — is the point._
 
-**Sanity check:** the BM25 row reproduces the published BEIR/SciFact baseline (nDCG@10 ≈ 0.665), confirming the retrieval and metrics implementation is correct (300 queries, 5,183 docs, ~7s on CPU).
+**Sanity check:** the BM25 row reproduces the published BEIR/SciFact baseline (nDCG@10 ≈ 0.665), confirming the retrieval and metrics implementation is correct (300 queries, 5,183 docs).
 
-**Hybrid wins:** RRF fusion beats both retrievers on every metric -- BM25 leads on top-rank precision, dense leads on recall (0.925 vs 0.876), and fusing them recovers the best of both (nDCG@10 0.690, Recall@100 0.955). That complementarity is the entire case for hybrid retrieval.
+**SPLADE is the strongest single retriever** (nDCG@10 0.702) — learned sparse expansion beats both plain BM25 and the dense bi-encoder here, closing the vocabulary gap while keeping lexical precision.
 
-**Reranking is not a free win -- and the harness shows it.** A cross-encoder trained on MS MARCO (web search) reranking SciFact (scientific claims) *lifts the very top of the ranking* -- MRR@10 0.650 → 0.657 and MAP 0.645 → 0.650 -- while nudging nDCG@10 down slightly (0.690 → 0.687). Recall@100 is unchanged by construction: reranking only reorders the candidate set, it cannot add to it. The honest read is a mild top-rank gain with a domain mismatch capping the upside; the point of building the eval harness is to *measure* that tradeoff per metric instead of assuming reranking always helps. (On an in-domain benchmark like a web-search dataset, the cross-encoder gains are typically much larger.)
+**Hybrid still wins.** RRF fusion of all three edges out even SPLADE alone on every metric (nDCG@10 0.704, Recall@100 0.962, MRR@10 0.671). The retrievers fail on different queries, so fusing them recovers the best of each — the entire case for hybrid retrieval.
+
+**Reranking is not a free win -- and the harness shows it.** A cross-encoder trained on MS MARCO (web search) *lowers* every metric when it reranks this already-strong, in-domain fusion of scientific claims (nDCG@10 0.704 → 0.686, MRR@10 0.671 → 0.657). Recall@100 is unchanged by construction: reranking only reorders the candidate set, it cannot add to it. The lesson is the point of building the eval harness — a reranker helps a weak base but can *hurt* a strong one under domain mismatch, so you measure per dataset instead of assuming. (On an in-domain web-search benchmark the cross-encoder typically gains a lot; here the honest move is to leave it off.)
 
 ## Quickstart
 
@@ -66,7 +71,8 @@ uv venv --python 3.12 && uv pip install -e ".[dev,models]"
 
 hybridir eval-demo                 # metrics harness on a synthetic example (no data/models)
 hybridir download scifact          # fetch a BEIR dataset
-hybridir run configs/scifact.yaml  # full hybrid pipeline (retrievers land in steps 4-6)
+hybridir run configs/scifact.yaml  # full 3-way hybrid + cross-encoder rerank
+hybridir bench configs/scifact.yaml # per-retriever ablation table
 ```
 
 ## Project layout
@@ -90,10 +96,10 @@ configs/       reproducible pipeline definitions
 - [x] Packaging, CI, IR metrics, reciprocal rank fusion, BEIR loader
 - [x] BM25 backend (bm25s) + end-to-end eval on SciFact
 - [x] Dense bi-encoder backend (exact search; ANN is a swap-in for scale)
-- [ ] SPLADE learned-sparse backend
-- [ ] Cross-encoder reranking
-- [ ] HyDE + query rewriting + faithfulness judge
-- [ ] Full ablation + measured results table
+- [x] SPLADE learned-sparse backend (strongest single retriever on SciFact)
+- [x] Cross-encoder reranking
+- [ ] HyDE + query rewriting + LLM-as-judge
+- [x] Full ablation + measured results table
 - [ ] Dockerfile + architecture write-up
 
 ## License
